@@ -1,0 +1,27 @@
+# Unity standard
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# Visual Studio / Rider cache
+.vs/
+.idea/
+*.csproj
+*.sln
+
+# ML-Agents & Python junk
+venv/
+__pycache__/
+*.pyc
+
+# Folderul results poate fi urias (checkpoints), il ignoram de obicei
+# Dar daca vrei sa salvezi istoricul antrenamentului, sterge linia de mai jos:
+results/
+
+# OS junk
+Thumbs.db
+.DS_Store
