@@ -1993,6 +1993,7 @@ GameObject:
   - component: {fileID: 5493676017605944105}
   - component: {fileID: 6844806834879726210}
   - component: {fileID: 7247600244874551146}
+  - component: {fileID: 3524309083426305683}
   m_Layer: 3
   m_Name: drone
   m_TagString: Player
@@ -2156,6 +2157,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2279bf052ec0f9043a85a6e94f1bbb56, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneControllerUltraRealisticV3
+  usePhoneTilt: 0
   rotors:
   - rotorTransform: {fileID: 7488186741833434065}
     rotorAnimator: {fileID: 908815453679839002}
@@ -2197,13 +2199,13 @@ MonoBehaviour:
   cameraFOV: 70
   motorsActive: 0
   sensorsActive: 1
+  isAutonomousMode: 0
   forwardInput: 0
   strafeInput: 0
   yawInput: 0
   targetAltitudeWorld: 0
   cameraPitch: 10
   cameraPitchNeutral: 15
-  isAutonomousMode: 0
 --- !u!114 &6556218993339478563
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2297,6 +2299,8 @@ MonoBehaviour:
   waypointTolerance: 2
   yawSpeed: 1.5
   fullYawAngle: 45
+  maxAutonomousSpeed: 0.5
+  minimumGroundClearance: 2
 --- !u!114 &2960310831648065038
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2317,6 +2321,7 @@ MonoBehaviour:
   safeAltitude: 8
   travelSpeed: 5
   descendSpeed: 0.8
+  packageDragMultiplier: 2.5
   Kp: 1
   Kd: 0.8
   currentState: 0
@@ -2333,6 +2338,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneGPS
   enableGPSSimulation: 1
+  originLatitude: 45.649266
+  originLongitude: 25.601507
   signalIntegrity: 100
   estimatedPosition: {x: 0, y: 0, z: 0}
   currentDrift: {x: 0, y: 0, z: 0}
@@ -2361,6 +2368,8 @@ MonoBehaviour:
   ghostTargetViz: {fileID: 0}
   isShowcaseMode: 1
   moveSpeed: 15
+  spawnRange: 25
+  minDistance: 10
 --- !u!114 &1284002619758650970
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2622,6 +2631,22 @@ LineRenderer:
   m_UseWorldSpace: 1
   m_Loop: 0
   m_ApplyActiveColorSpace: 1
+--- !u!114 &3524309083426305683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6583841018191051778}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 983c03db77c1fe148be51234a216bf51, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneFlightLogger
+  recordInterval: 0.5
+  saveOnQuit: 1
+  isLogging: 0
+  recordedPoints: 0
 --- !u!1 &6676731411015812874
 GameObject:
   m_ObjectHideFlags: 0

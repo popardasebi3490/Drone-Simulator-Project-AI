@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Flight Log 2026-03-17_19-31-54</name>
+    <description>Exported from Unity Drone Simulator</description>
+    <Style id="redLine">
+      <LineStyle>
+        <color>ff0000ff</color>
+        <width>4</width>
+      </LineStyle>
+    </Style>
+    <Placemark>
+      <name>Drone Path</name>
+      <styleUrl>#redLine</styleUrl>
+      <LineString>
+        <extrude>1</extrude>
+        <tessellate>1</tessellate>
+        <altitudeMode>relativeToGround</altitudeMode>
+        <coordinates>
+          25.60142,45.64947,2.779569
+          25.60142,45.64948,3.7041
+          25.60135,45.64954,2.985312
+          25.60117,45.64952,1.865671
+          25.60091,45.64949,3.334149
+          25.60062,45.64948,6.814566
+          25.60039,45.64942,9.91316
+          25.60011,45.64934,11.30977
+          25.5998,45.6493,13.89281
+          25.59956,45.64928,16.63319
+          25.59932,45.64928,16.39711
+          25.59905,45.64929,14.43953
+          25.59878,45.64927,11.80301
+          25.5986,45.64922,9.807121
+        </coordinates>
+      </LineString>
+    </Placemark>
+  </Document>
+</kml>

@@ -4,17 +4,17 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class DroneAI : MonoBehaviour
 {
-    private DroneSensor sensor;
-    private Rigidbody rb;
-    private DroneControllerAdvanced controller;
-
-    [Header("Setări AI")]
+    [Header("AI Settings")]
     public float avoidanceDistance = 15f; 
     public float stopDistance = 5f;     
     public float avoidanceForce = 18f;  
     public float brakingForce = 30f;    
 
     [HideInInspector] public bool isAvoiding = false; 
+
+    private DroneSensor sensor;
+    private Rigidbody rb;
+    private DroneControllerAdvanced controller;
 
     void Start()
     {
@@ -35,18 +35,15 @@ public class DroneAI : MonoBehaviour
         CheckRearCollision();
     }
 
-    void HandleAvoidance() // Frontal
+    private void HandleAvoidance() 
     {
-        // AICI ERA EROAREA: Am schimbat frontGroupSensor -> frontSensor
         if (sensor.frontSensor.isObstructed && sensor.frontSensor.distance < avoidanceDistance)
         {
             isAvoiding = true; 
             float avoidanceScale = Mathf.InverseLerp(avoidanceDistance, stopDistance, sensor.frontSensor.distance);
             float dynamicAvoidanceForce = avoidanceForce * avoidanceScale;
 
-            // rightGroupSensor -> rightSensor
             bool canGoRight = !sensor.rightSensor.isObstructed || sensor.rightSensor.distance > avoidanceDistance;
-            // leftGroupSensor -> leftSensor
             bool canGoLeft = !sensor.leftSensor.isObstructed || sensor.leftSensor.distance > avoidanceDistance;
 
             if (canGoRight)
@@ -68,7 +65,7 @@ public class DroneAI : MonoBehaviour
         }
     }
 
-    void HandleLateralAvoidance()
+    private void HandleLateralAvoidance()
     {
         Vector3 localVelocity = transform.InverseTransformDirection(rb.linearVelocity);
         float strafeSpeed = localVelocity.x; 
@@ -86,7 +83,7 @@ public class DroneAI : MonoBehaviour
         }
     }
 
-    void HandleVerticalAvoidance()
+    private void HandleVerticalAvoidance()
     {
         float verticalSpeed = rb.linearVelocity.y;
 
@@ -95,7 +92,7 @@ public class DroneAI : MonoBehaviour
             isAvoiding = true;
             rb.AddForce(Vector3.down * brakingForce, ForceMode.Acceleration);
             
-            if(controller.isAutonomousMode && controller.targetAltitudeWorld > transform.position.y)
+            if (controller.isAutonomousMode && controller.targetAltitudeWorld > transform.position.y)
                 controller.targetAltitudeWorld = transform.position.y;
         }
 
@@ -104,12 +101,12 @@ public class DroneAI : MonoBehaviour
             isAvoiding = true;
             rb.AddForce(Vector3.up * brakingForce, ForceMode.Acceleration);
             
-            if(controller.isAutonomousMode && controller.targetAltitudeWorld < transform.position.y)
+            if (controller.isAutonomousMode && controller.targetAltitudeWorld < transform.position.y)
                 controller.targetAltitudeWorld = transform.position.y;
         }
     }
     
-    void CheckRearCollision()
+    private void CheckRearCollision()
     {
         Vector3 localVelocity = transform.InverseTransformDirection(rb.linearVelocity);
         if (localVelocity.z < -0.1f && sensor.backSensor.isObstructed && sensor.backSensor.distance < stopDistance)

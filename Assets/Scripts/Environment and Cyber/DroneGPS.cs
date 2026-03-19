@@ -2,16 +2,22 @@ using UnityEngine;
 
 public class DroneGPS : MonoBehaviour
 {
-    [Header("Setări")]
+    [Header("Simulation Settings")]
     public bool enableGPSSimulation = true; 
+
+    [Header("Real-World Origin (Map Center)")]
+    [Tooltip("Latitude and Longitude of the center of your Unity 3D map (0,0,0).")]
+    public double originLatitude = 45.649266;  
+    public double originLongitude = 25.601507; 
 
     [Header("Status (Read Only)")]
     [Range(0, 100)] public float signalIntegrity = 100f;
-    public Vector3 estimatedPosition; // Asta va tremura tare (pentru UI)
-    public Vector3 currentDrift;      // Asta e fină (pentru Fizică)
+    public Vector3 estimatedPosition; 
+    public Vector3 currentDrift;      
     public bool isJammingActive = false;
 
     private float noiseOffset; 
+    private const double EarthRadius = 6378137.0; // Earth's equatorial radius in meters
 
     void Start()
     {
@@ -23,10 +29,7 @@ public class DroneGPS : MonoBehaviour
     {
         if (!enableGPSSimulation)
         {
-            signalIntegrity = 100f;
-            isJammingActive = false;
-            estimatedPosition = transform.position;
-            currentDrift = Vector3.zero;
+            ResetGPS();
             return;
         }
 
@@ -34,7 +37,15 @@ public class DroneGPS : MonoBehaviour
         CalculatePositionWithGlitch();
     }
 
-    void CalculateSignal()
+    private void ResetGPS()
+    {
+        signalIntegrity = 100f;
+        isJammingActive = false;
+        estimatedPosition = transform.position;
+        currentDrift = Vector3.zero;
+    }
+
+    private void CalculateSignal()
     {
         signalIntegrity = 100f;
         isJammingActive = false;
@@ -55,14 +66,10 @@ public class DroneGPS : MonoBehaviour
 
         signalIntegrity = Mathf.Clamp(100f - (totalInterference * 5f), 0f, 100f);
         
-        // --- CALCUL FIZIC (Drift Fin) ---
         if (isJammingActive)
         {
-            float time = Time.time * 1.0f; // Am mărit viteza puțin
-            float noiseX = Mathf.PerlinNoise(time, noiseOffset) - 0.5f;
-            float noiseZ = Mathf.PerlinNoise(noiseOffset, time) - 0.5f;
-
-            // Asta folosește drona ca să "alunece" fizic
+            float noiseX = Mathf.PerlinNoise(Time.time, noiseOffset) - 0.5f;
+            float noiseZ = Mathf.PerlinNoise(noiseOffset, Time.time) - 0.5f;
             currentDrift = new Vector3(noiseX, 0, noiseZ) * totalInterference;
         }
         else
@@ -71,21 +78,16 @@ public class DroneGPS : MonoBehaviour
         }
     }
 
-    void CalculatePositionWithGlitch()
+    private void CalculatePositionWithGlitch()
     {
-        // --- CALCUL VIZUAL (Glitch Haotic) ---
-        // Luăm poziția reală + drift-ul fizic
         Vector3 basePos = transform.position + currentDrift;
 
         if (isJammingActive)
         {
-            // Adăugăm un "Jitter" rapid și urât care se schimbă la fiecare frame
-            // Asta face coordonatele să sară pe ecran
-            float jitterIntensity = (100f - signalIntegrity) * 0.05f; // Cât de tare tremură
+            float jitterIntensity = (100f - signalIntegrity) * 0.05f; 
             Vector3 randomJitter = Random.insideUnitSphere * jitterIntensity;
+            randomJitter.y = 0; // Lock Y axis to prevent UI altitude unreadability
             
-            // Anulăm jitter-ul pe Y (altitudine) ca să fie mai ușor de citit, 
-            // sau lasă-l dacă vrei haos total. Aici l-am lăsat.
             estimatedPosition = basePos + randomJitter;
         }
         else
@@ -96,7 +98,22 @@ public class DroneGPS : MonoBehaviour
 
     public Vector3 GetCurrentPosition()
     {
-        if (!enableGPSSimulation) return transform.position;
-        return estimatedPosition;
+        return enableGPSSimulation ? estimatedPosition : transform.position;
+    }
+
+    /// <summary>
+    /// Converts the local Unity coordinates (including jamming offsets) to real-world WGS84 coordinates.
+    /// </summary>
+    public Vector2 GetRealWorldCoordinates()
+    {
+        Vector3 currentPos = GetCurrentPosition();
+        
+        // Z-axis maps to Latitude (North/South)
+        double latOffset = (currentPos.z / EarthRadius) * (180.0 / Mathf.PI);
+        
+        // X-axis maps to Longitude (East/West), adjusting for latitude convergence
+        double lonOffset = (currentPos.x / (EarthRadius * Mathf.Cos((float)(Mathf.PI * originLatitude / 180.0)))) * (180.0 / Mathf.PI);
+
+        return new Vector2((float)(originLatitude + latOffset), (float)(originLongitude + lonOffset));
     }
 }

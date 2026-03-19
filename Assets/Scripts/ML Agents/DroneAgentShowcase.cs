@@ -5,90 +5,81 @@ using Unity.MLAgents.Actuators;
 
 public class DroneAgentShowcase : Agent
 {
-    [Header("---- REFERINTE ----")]
+    [Header("References")]
     public Transform target;       
     public Transform dropZone;     
     public DroneControllerAdvanced droneController; 
     public GameObject winScreen; 
 
-    [Header("---- CYBERSECURITY (Tasta H) ----")]
+    [Header("Cybersecurity (Toggle: H)")]
     public bool isUnderAttack = false; 
     public Vector3 attackOffset = new Vector3(4f, 0f, 4f); 
     public Transform ghostTargetViz;   
 
-    [Header("---- PARAMETRI CALIBRATI ----")]
-    // Forta mica = Control bun
+    [Header("Tuning Parameters")]
     private float aiMoveForce = 12f;    
     private float aiRotationForce = 2f; 
 
-    // State
     private bool hasPackage = false;
-    private Rigidbody rBody;
+    private Rigidbody rb;
     private bool missionComplete = false;
     private Transform initialParent;
     
-    // Valori originale pentru restaurare
     private float defaultDrag;
     private float defaultAngularDrag;
 
     public override void Initialize()
     {
-        rBody = GetComponent<Rigidbody>();
+        rb = GetComponent<Rigidbody>();
         initialParent = transform.parent;
-        MaxStep = 0; // Infinit
+        MaxStep = 0; 
 
-        // 1. SALVAM SETARILE ORIGINALE
-        defaultDrag = rBody.linearDamping;
-        defaultAngularDrag = rBody.angularDamping;
+        defaultDrag = rb.linearDamping;
+        defaultAngularDrag = rb.angularDamping;
 
-        // 2. FORTAM STABILITATEA PENTRU AI
-        // Drag 1.0 = Nu aluneca
-        // Angular Drag 5.0 = NU SE INVARTE NECONTROLAT (Asta e fixul pentru rotire)
-        rBody.linearDamping = 1.0f;
-        rBody.angularDamping = 5.0f; 
+        rb.linearDamping = 1.0f;
+        rb.angularDamping = 5.0f; 
 
         if (droneController == null) droneController = GetComponent<DroneControllerAdvanced>();
         if (droneController != null)
         {
             droneController.isAutonomousMode = true;
-            droneController.motorsActive = true; // Le pornim noi din cod
+            droneController.motorsActive = true; 
         }
 
         if (ghostTargetViz != null) ghostTargetViz.gameObject.SetActive(false);
         if (winScreen != null) winScreen.SetActive(false);
     }
 
-    void OnDisable()
+    protected override void OnDisable()
     {
-        // Punem setarile inapoi cand iesim din scena
-        if (rBody != null)
+        base.OnDisable(); 
+
+        if (rb != null)
         {
-            rBody.linearDamping = defaultDrag;
-            rBody.angularDamping = defaultAngularDrag;
+            rb.linearDamping = defaultDrag;
+            rb.angularDamping = defaultAngularDrag;
         }
     }
 
     public override void OnEpisodeBegin()
     {
-        rBody.linearVelocity = Vector3.zero;
-        rBody.angularVelocity = Vector3.zero;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
         hasPackage = false;
         missionComplete = false;
 
-        // Reset Tinta
         if (target != null)
         {
             target.SetParent(initialParent);
             Rigidbody targetRb = target.GetComponent<Rigidbody>();
-            if(targetRb) 
+            if (targetRb) 
             {
-                targetRb.isKinematic = true; // O tinem fixa pana incepe
+                targetRb.isKinematic = true; 
                 targetRb.linearVelocity = Vector3.zero;
                 targetRb.angularVelocity = Vector3.zero;
             }
-            
-            // Reactivam coliziunea
-            if(target.GetComponent<Collider>()) target.GetComponent<Collider>().enabled = true;
+            if (target.GetComponent<Collider>()) target.GetComponent<Collider>().enabled = true;
         }
 
         if (droneController != null) droneController.targetAltitudeWorld = 2.0f;
@@ -98,7 +89,6 @@ public class DroneAgentShowcase : Agent
     {
         if (missionComplete) return;
 
-        // CYBER LOGIC
         Vector3 perceivedTarget = target.localPosition;
         Vector3 perceivedDrop = dropZone.localPosition;
 
@@ -114,20 +104,16 @@ public class DroneAgentShowcase : Agent
                 ghostTargetViz.position = initialParent != null ? initialParent.TransformPoint(dest) : dest;
             }
         }
-        else
+        else if (ghostTargetViz != null && ghostTargetViz.gameObject.activeSelf) 
         {
-            if (ghostTargetViz != null && ghostTargetViz.gameObject.activeSelf) 
-                ghostTargetViz.gameObject.SetActive(false);
+            ghostTargetViz.gameObject.SetActive(false);
         }
 
-        // OBSERVATII (FIX 15)
         sensor.AddObservation(transform.localPosition);
-        sensor.AddObservation(rBody.linearVelocity);
-        sensor.AddObservation(rBody.angularVelocity);
+        sensor.AddObservation(rb.linearVelocity);
+        sensor.AddObservation(rb.angularVelocity);
         sensor.AddObservation(transform.up);
-
-        if (!hasPackage) sensor.AddObservation(perceivedTarget);
-        else sensor.AddObservation(perceivedDrop);
+        sensor.AddObservation(hasPackage ? perceivedDrop : perceivedTarget);
     }
 
     public override void OnActionReceived(ActionBuffers actionBuffers)
@@ -135,16 +121,13 @@ public class DroneAgentShowcase : Agent
         if (missionComplete) return;
 
         var actions = actionBuffers.ContinuousActions;
-
-        // MISCARE
         float throttle = (actions[3] + 1f) * 0.5f; 
         Vector3 moveDir = transform.forward * actions[0] + transform.right * actions[1];
         
-        rBody.AddForce(moveDir * aiMoveForce);
-        rBody.AddForce(transform.up * throttle * aiMoveForce);
-        rBody.AddRelativeTorque(new Vector3(0, actions[2], 0) * aiRotationForce);
+        rb.AddForce(moveDir * aiMoveForce);
+        rb.AddForce(transform.up * throttle * aiMoveForce);
+        rb.AddRelativeTorque(new Vector3(0, actions[2], 0) * aiRotationForce);
 
-        // ALTITUDINE
         if (droneController != null)
         {
             if (actions[3] > 0.1f) droneController.targetAltitudeWorld += 0.05f;
@@ -152,62 +135,53 @@ public class DroneAgentShowcase : Agent
             droneController.targetAltitudeWorld = Mathf.Clamp(droneController.targetAltitudeWorld, 1.0f, 8f);
         }
 
-        // LOGICA PICKUP / DROP
+        HandleMissionLogic();
+        CheckBounds();
+    }
+
+    private void HandleMissionLogic()
+    {
         float distToTarget = Vector3.Distance(transform.localPosition, target.localPosition);
         float distToZone = Vector3.Distance(transform.localPosition, dropZone.localPosition);
 
-        if (!hasPackage)
+        if (!hasPackage && distToTarget < 1.5f)
         {
-            // --- PICK UP ---
-            if (distToTarget < 1.5f)
-            {
-                hasPackage = true;
-                target.SetParent(transform); 
-                
-                // Pozitionare sub drona (-0.8 metri)
-                target.localPosition = new Vector3(0, -0.8f, 0); 
-                target.localRotation = Quaternion.identity;
+            hasPackage = true;
+            target.SetParent(transform); 
+            target.localPosition = new Vector3(0, -0.8f, 0); 
+            target.localRotation = Quaternion.identity;
 
-                // --- FIX FINAL: OPRIM FIZICA MINGII ---
-                // Asta opreste "invartitul" cauzat de greutatea mingii
-                Rigidbody targetRb = target.GetComponent<Rigidbody>();
-                if(targetRb) targetRb.isKinematic = true; 
-
-                // Oprim coliziunea sa nu se loveasca de picioarele dronei
-                if(target.GetComponent<Collider>()) target.GetComponent<Collider>().enabled = false;
-            }
+            Rigidbody targetRb = target.GetComponent<Rigidbody>();
+            if (targetRb) targetRb.isKinematic = true; 
+            if (target.GetComponent<Collider>()) target.GetComponent<Collider>().enabled = false;
         }
-        else
+        else if (hasPackage && distToZone < 1.5f)
         {
-            // --- DROP OFF ---
-            if (distToZone < 1.5f)
-            {
-                FinishMission();
-            }
-        }
-
-        // Siguranta
-        if (transform.localPosition.y < -10f)
-        {
-            transform.localPosition = new Vector3(0, 5f, 0);
-            rBody.linearVelocity = Vector3.zero;
+            FinishMission();
         }
     }
 
-    void FinishMission()
+    private void CheckBounds()
+    {
+        if (transform.localPosition.y < -10f)
+        {
+            transform.localPosition = new Vector3(0, 5f, 0);
+            rb.linearVelocity = Vector3.zero;
+        }
+    }
+
+    private void FinishMission()
     {
         missionComplete = true;
-        rBody.linearVelocity = Vector3.zero;
-        rBody.angularVelocity = Vector3.zero;
-        rBody.isKinematic = true; 
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.isKinematic = true; 
 
         target.SetParent(initialParent); 
         
-        // Reactivam fizica la final ca sa cada frumos pe jos
         Rigidbody targetRb = target.GetComponent<Rigidbody>();
-        if(targetRb) targetRb.isKinematic = false; 
-
-        if(target.GetComponent<Collider>()) target.GetComponent<Collider>().enabled = true;
+        if (targetRb) targetRb.isKinematic = false; 
+        if (target.GetComponent<Collider>()) target.GetComponent<Collider>().enabled = true;
 
         if (winScreen != null) winScreen.SetActive(true);
     }

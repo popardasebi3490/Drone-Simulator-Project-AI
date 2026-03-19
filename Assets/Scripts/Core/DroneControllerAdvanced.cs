@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(Rigidbody))]
 public class DroneControllerAdvanced : MonoBehaviour
@@ -12,12 +13,14 @@ public class DroneControllerAdvanced : MonoBehaviour
         public bool clockwise;
     }
 
+    [Header("Smartphone Control")]
+    [Tooltip("Enable this to use Unity Remote 5 and control the drone by tilting your phone.")]
+    public bool usePhoneTilt = false;
+
     [Header("Rotor Parts")]
     public RotorPart[] rotors;
 
-    // --- MODIFICARE: Aceste variabile acum sunt doar informative (Read-Only) ---
-    // Nu le mai folosim sa suprascriem Rigidbody-ul.
-    [Header("Physics (Set from Rigidbody Component)")]
+    [Header("Physics (Read-Only from Rigidbody)")]
     public float mass; 
     public float linearDamping;
     public float angularDamping;
@@ -58,8 +61,8 @@ public class DroneControllerAdvanced : MonoBehaviour
     [Header("Status")]
     public bool motorsActive = false;
     public bool MotorsActive => motorsActive;
-
     public bool sensorsActive = true;
+    [HideInInspector] public bool isAutonomousMode = false;
 
     private Rigidbody rb;
     public float forwardInput, strafeInput, yawInput;
@@ -70,22 +73,20 @@ public class DroneControllerAdvanced : MonoBehaviour
     private float attachedMass = 0f;
     private float originalHoverKp;
     private bool isPreciseMode = false;
+    
     private Vector3 cameraVelocity;
     private float cameraYaw = 0f;
     [SerializeField] private float cameraPitch = 15f;
     [SerializeField] private float cameraPitchNeutral = 15f;
     private float cameraPitchSpeed = 50f;
-    private LayerMask groundCheckMask;
     
+    private LayerMask groundCheckMask;
     private DroneGPS gps;
 
     void Start()
     {
         rb = GetComponent<Rigidbody>();
 
-        // --- SCHIMBARE MAJORA AICI ---
-        // Nu mai suprascriem Rigidbody-ul. Il lasam sa fie sef.
-        // In schimb, actualizam variabilele din script sa arate ce e pe Rigidbody (pentru debug).
         mass = rb.mass;
         linearDamping = rb.linearDamping;
         angularDamping = rb.angularDamping;
@@ -101,23 +102,25 @@ public class DroneControllerAdvanced : MonoBehaviour
 
         groundCheckMask = ~LayerMask.GetMask(LayerMask.LayerToName(gameObject.layer));
         originalHoverKp = hoverKp;
-        
         gps = GetComponent<DroneGPS>();
     }
 
-    [HideInInspector] public bool isAutonomousMode = false;
+    void Update()
+    {
+        ReadInputs();
+    }
 
     void FixedUpdate()
     {
-        ReadInputs();
-
         if (motorsActive)
         {
             UpdateTargetAltitude();
             AltitudeControlAndThrust();
             
             if (isPreciseMode)
+            {
                 ApplyPrecisionForces();
+            }
             else
             {
                 ApplyTranslationalForces(); 
@@ -131,61 +134,74 @@ public class DroneControllerAdvanced : MonoBehaviour
         {
             currentThrottleNormalized = Mathf.MoveTowards(currentThrottleNormalized, 0f, Time.fixedDeltaTime / Mathf.Max(0.0001f, throttleLag));
         }
+    }
 
+    void LateUpdate()
+    {
         AnimateRotors();
         UpdateCamera();
         UpdateUI();
     }
 
-    void ReadInputs()
+    private void ReadInputs()
     {
+        if (Input.GetKeyDown(KeyCode.Escape)) SceneManager.LoadScene("Main Menu Scene"); 
         if (Input.GetKeyDown(KeyCode.T)) isAutonomousMode = !isAutonomousMode;
-        if (Input.GetKeyDown(KeyCode.V)) { sensorsActive = !sensorsActive; Debug.Log("Senzori: " + sensorsActive); }
+        if (Input.GetKeyDown(KeyCode.V)) sensorsActive = !sensorsActive;
 
         if (isAutonomousMode) return;
 
         if (Input.GetKeyDown(KeyCode.R))
         {
             motorsActive = !motorsActive;
-            if (motorsActive)
-            {
-                float groundY = GetGroundY();
-                targetAltitudeWorld = groundY + defaultHoverHeight;
-            }
+            if (motorsActive) targetAltitudeWorld = GetGroundY() + defaultHoverHeight;
         }
 
-        forwardInput = Input.GetAxis("Vertical");
-        strafeInput = Input.GetAxis("Horizontal");
+        if (usePhoneTilt)
+        {
+            // Phone accelerometer mapping (Multiplier added for better sensitivity)
+            forwardInput = Mathf.Clamp(Input.acceleration.y * 2f, -1f, 1f); 
+            strafeInput = Mathf.Clamp(Input.acceleration.x * 2f, -1f, 1f);
+        }
+        else
+        {
+            // Standard Keyboard Input
+            forwardInput = Input.GetAxis("Vertical");
+            strafeInput = Input.GetAxis("Horizontal");
+        }
+
+        // Yaw control remains on keyboard for both modes (or can be mapped to touch UI later)
         yawInput = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
 
+        // Camera pitch controls
         float pitchChange = 0f;
         if (Input.GetKey(KeyCode.Keypad8)) pitchChange = 1f;
         if (Input.GetKey(KeyCode.Keypad2)) pitchChange = -1f;
 
         if (pitchChange != 0f)
-            cameraPitch += pitchChange * cameraPitchSpeed * Time.fixedDeltaTime;
+            cameraPitch += pitchChange * cameraPitchSpeed * Time.deltaTime; 
         else
-            cameraPitch = Mathf.Lerp(cameraPitch, cameraPitchNeutral, Time.fixedDeltaTime * 2f);
+            cameraPitch = Mathf.Lerp(cameraPitch, cameraPitchNeutral, Time.deltaTime * 2f);
 
         cameraPitch = Mathf.Clamp(cameraPitch, -30f, 80f);
     }
 
-    void UpdateTargetAltitude()
+    private void UpdateTargetAltitude()
     {
         if (isAutonomousMode || !motorsActive) return;
         if (Input.GetKey(KeyCode.Space)) targetAltitudeWorld += altitudeAdjustSpeed * Time.fixedDeltaTime;
         else if (Input.GetKey(KeyCode.C)) targetAltitudeWorld -= altitudeAdjustSpeed * Time.fixedDeltaTime;
+        
         if (targetAltitudeWorld < GetGroundY() + 0.5f) targetAltitudeWorld = GetGroundY() + 0.5f;
     }
 
-    void AltitudeControlAndThrust()
+    private void AltitudeControlAndThrust()
     {
         if (rotors == null || rotors.Length == 0) return;
 
         float verticalVel = rb.linearVelocity.y;
         float heightError = targetAltitudeWorld - transform.position.y;
         
-        // Folosim rb.mass direct, ca sa fim siguri
         float totalMass = rb.mass + attachedMass;
         float weight = totalMass * Mathf.Abs(Physics.gravity.y);
         float tiltCompensation = Vector3.Dot(transform.up, Vector3.up);
@@ -209,14 +225,14 @@ public class DroneControllerAdvanced : MonoBehaviour
         currentThrottleNormalized = Mathf.MoveTowards(currentThrottleNormalized, targetNormalized, Time.fixedDeltaTime / Mathf.Max(0.0001f, throttleLag));
     }
 
-    Vector3 RotorLiftDirection(Transform rotor)
+    private Vector3 RotorLiftDirection(Transform rotor)
     {
         Vector3 dir = rotor.forward;
         if (Vector3.Dot(dir, Vector3.up) < 0f) dir = -dir;
         return dir.normalized;
     }
 
-    void ApplyTranslationalForces()
+    private void ApplyTranslationalForces()
     {
         Vector3 moveDir = transform.forward * forwardInput + transform.right * strafeInput;
         
@@ -227,16 +243,15 @@ public class DroneControllerAdvanced : MonoBehaviour
         }
 
         Vector3 windForce = Vector3.zero;
-        if (WeatherManager.Instance != null)
+        if (WeatherManager.Instance != null && WeatherManager.Instance.enableWind)
         {
-            Vector3 windVector = WeatherManager.Instance.GetWindForce(transform.position);
-            windForce = windVector * windResistance;
+            windForce = WeatherManager.Instance.GetWindForce(transform.position) * windResistance;
         }
-
+        
         rb.AddForce((moveDir * translationalForce) + gpsCorrection + windForce, ForceMode.Force);
     }
 
-    void ApplyActiveBraking()
+    private void ApplyActiveBraking()
     {
         if (!isAutonomousMode && !isPreciseMode && Mathf.Abs(forwardInput) < 0.1f && Mathf.Abs(strafeInput) < 0.1f)
         {
@@ -245,12 +260,12 @@ public class DroneControllerAdvanced : MonoBehaviour
         }
     }
 
-    void ApplyYaw()
+    private void ApplyYaw()
     {
         rb.AddTorque(Vector3.up * yawInput * yawPower, ForceMode.Force);
     }
 
-    void ApplyTiltRealistic()
+    private void ApplyTiltRealistic()
     {
         float targetPitch = forwardInput * maxTilt;
         float targetRoll = -strafeInput * maxTilt;
@@ -277,7 +292,7 @@ public class DroneControllerAdvanced : MonoBehaviour
         rb.MoveRotation(smoothRot);
     }
 
-    void ApplyPrecisionForces()
+    private void ApplyPrecisionForces()
     {
         Vector3 targetVelocity = (transform.forward * forwardInput + transform.right * strafeInput) * 2.0f;
         Vector3 velocityError = targetVelocity - new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
@@ -288,29 +303,29 @@ public class DroneControllerAdvanced : MonoBehaviour
         rb.MoveRotation(smoothRot);
     }
 
-    void AnimateRotors()
+    private void AnimateRotors()
     {
         float targetSpeed = motorsActive ? Mathf.Lerp(rotorIdleSpeed, rotorMaxSpeed, currentThrottleNormalized) : 0f;
-        rotorAnimSpeed = Mathf.Lerp(rotorAnimSpeed, targetSpeed, Time.fixedDeltaTime * rotorSmooth);
+        rotorAnimSpeed = Mathf.Lerp(rotorAnimSpeed, targetSpeed, Time.deltaTime * rotorSmooth); 
         foreach (var r in rotors)
             if (r?.rotorAnimator?.runtimeAnimatorController != null)
                 r.rotorAnimator.speed = rotorAnimSpeed;
     }
 
-    void UpdateCamera()
+    private void UpdateCamera()
     {
         if (!droneCamera) return;
         float targetYaw = rb.rotation.eulerAngles.y;
-        cameraYaw = Mathf.LerpAngle(cameraYaw, targetYaw, Time.fixedDeltaTime * cameraSmooth);
+        cameraYaw = Mathf.LerpAngle(cameraYaw, targetYaw, Time.deltaTime * cameraSmooth); 
         Vector3 rotatedOffset = Quaternion.Euler(cameraPitch, cameraYaw, 0f) * cameraOffset;
         Vector3 desiredPos = transform.position + rotatedOffset;
         droneCamera.position = Vector3.SmoothDamp(droneCamera.position, desiredPos, ref cameraVelocity, cameraLag);
         Quaternion lookRot = Quaternion.LookRotation(transform.position - droneCamera.position, Vector3.up);
-        droneCamera.rotation = Quaternion.Slerp(droneCamera.rotation, lookRot, Time.fixedDeltaTime * cameraSmooth);
+        droneCamera.rotation = Quaternion.Slerp(droneCamera.rotation, lookRot, Time.deltaTime * cameraSmooth); 
         droneCamera.GetComponent<Camera>().fieldOfView = cameraFOV;
     }
 
-    void UpdateUI()
+    private void UpdateUI()
     {
         if (thrustSlider != null) thrustSlider.value = currentThrottleNormalized;
     }
@@ -327,11 +342,5 @@ public class DroneControllerAdvanced : MonoBehaviour
     public void SetPrecisionMode(bool isPrecise) { 
         isPreciseMode = isPrecise; 
         hoverKp = isPrecise ? originalHoverKp * 1.5f : originalHoverKp; 
-    }
-    
-    void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(new Vector3(transform.position.x, targetAltitudeWorld, transform.position.z), 0.15f);
     }
 }

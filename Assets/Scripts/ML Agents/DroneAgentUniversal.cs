@@ -5,32 +5,30 @@ using Unity.MLAgents.Actuators;
 
 public class DroneAgentUniversal : Agent
 {
-    [Header("--- REFERINȚE SCENĂ ---")]
-    public Transform target;       // Mingea reală
-    public Transform dropZone;     // Zona de livrare
-    public GameObject winScreen;   // UI-ul de victorie
+    [Header("Scene References")]
+    public Transform target;       
+    public Transform dropZone;     
+    public GameObject winScreen;   
     public DroneControllerAdvanced droneController; 
-    public DroneSensor droneSensor; // Scriptul de senzori (se auto-detectează)
+    public DroneSensor droneSensor; 
 
-    [Header("--- CYBER SECURITY (ADVERSARIAL) ---")]
-    public Transform ghostTargetViz; // TRAGE AICI SFERA 'GhostTarget'
-    private bool isSpoofingActive = false; // Starea atacului
+    [Header("Cybersecurity (Adversarial)")]
+    public Transform ghostTargetViz; 
+    private bool isSpoofingActive = false; 
 
-    [Header("--- SETĂRI ---")]
+    [Header("Settings")]
     public bool isShowcaseMode = true; 
     public float moveSpeed = 15f;      
     
-    [Header("--- SETĂRI SPAWN ---")]
-    public float spawnRange = 25f; // Hartă mare
-    public float minDistance = 10f; // Distanța minimă de spawn
+    [Header("Spawn Settings")]
+    public float spawnRange = 25f; 
+    public float minDistance = 10f; 
 
-    // --- INTERNE ---
     private Rigidbody rb;
     private bool hasPackage = false;
     private bool missionComplete = false; 
     private Transform trainingArea;
 
-    // Variabile restaurare fizică
     private float originalDrag;
     private float originalAngularDrag;
     private bool originalUseGravity;
@@ -39,7 +37,6 @@ public class DroneAgentUniversal : Agent
     {
         rb = GetComponent<Rigidbody>();
         trainingArea = transform.parent;
-        
         if (droneSensor == null) droneSensor = GetComponent<DroneSensor>();
 
         originalDrag = rb.linearDamping;
@@ -61,45 +58,33 @@ public class DroneAgentUniversal : Agent
     {
         missionComplete = false;
         hasPackage = false;
-        isSpoofingActive = false; // Resetăm atacul la rundă nouă
+        isSpoofingActive = false; 
         
         if (winScreen != null) winScreen.SetActive(false);
         if (ghostTargetViz != null) ghostTargetViz.gameObject.SetActive(false);
 
-        // Reset Fizică
         rb.isKinematic = false; 
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         transform.rotation = Quaternion.identity;
         transform.localPosition = new Vector3(0, 2f, 0);
 
-        // --- SPAWN DISTANȚAT ---
-        
-        // 1. Spawn Minge
         if (target != null)
         {
             if (trainingArea != null) target.SetParent(trainingArea);
             target.localPosition = GetRandomSpawnPos(Vector3.zero, minDistance);
         }
 
-        // 2. Spawn DropZone
         if (dropZone != null)
         {
             Vector3 targetPos = (target != null) ? target.localPosition : Vector3.zero;
             dropZone.localPosition = GetRandomSpawnPos(targetPos, minDistance);
         }
-
-        // 3. GhostTarget rămâne ascuns până la H
-        if (ghostTargetViz != null)
-        {
-            ghostTargetViz.gameObject.SetActive(false);
-        }
     }
 
-    // Funcție pentru a găsi poziții libere departe de dronă
-    Vector3 GetRandomSpawnPos(Vector3 avoidPos, float minDst)
+    private Vector3 GetRandomSpawnPos(Vector3 avoidPos, float minDst)
     {
-        Vector3 potentialPos = Vector3.zero;
+        Vector3 potentialPos;
         int safetyCheck = 0;
         do 
         {
@@ -125,17 +110,9 @@ public class DroneAgentUniversal : Agent
         Vector3 realDestination = hasPackage ? dropZone.localPosition : target.localPosition;
         Vector3 perceivedDestination = realDestination; 
 
-        // --- VERIFICĂM DACĂ SENZORII VĂD FANTOMA ---
-        Vector3 ghostLocation = Vector3.zero;
-        bool ghostDetected = CheckForGhost(out ghostLocation);
-
-        if (ghostDetected)
+        if (CheckForGhost(out Vector3 ghostLocation))
         {
-            // ATAC REUȘIT! Senzorul e păcălit.
-            if (trainingArea != null)
-                perceivedDestination = trainingArea.InverseTransformPoint(ghostLocation);
-            else
-                perceivedDestination = ghostLocation;
+            perceivedDestination = trainingArea != null ? trainingArea.InverseTransformPoint(ghostLocation) : ghostLocation;
         }
 
         Vector3 relativePos = perceivedDestination - transform.localPosition;
@@ -146,24 +123,25 @@ public class DroneAgentUniversal : Agent
         sensor.AddObservation(hasPackage ? 1f : 0f);        
     }
 
-    bool CheckForGhost(out Vector3 location)
+    private bool CheckForGhost(out Vector3 location)
     {
         location = Vector3.zero;
         if (droneSensor == null) return false;
 
-        if (IsGhost(droneSensor.frontSensor)) { location = droneSensor.frontSensor.hitPoint; return true; }
-        if (IsGhost(droneSensor.rightSensor)) { location = droneSensor.rightSensor.hitPoint; return true; }
-        if (IsGhost(droneSensor.leftSensor))  { location = droneSensor.leftSensor.hitPoint; return true; }
-        if (IsGhost(droneSensor.backSensor))  { location = droneSensor.backSensor.hitPoint; return true; }
-        if (IsGhost(droneSensor.upSensor))    { location = droneSensor.upSensor.hitPoint; return true; }
-        if (IsGhost(droneSensor.downSensor))  { location = droneSensor.downSensor.hitPoint; return true; }
+        DroneSensor.SensorData[] sensors = { 
+            droneSensor.frontSensor, droneSensor.rightSensor, droneSensor.leftSensor, 
+            droneSensor.backSensor, droneSensor.upSensor, droneSensor.downSensor 
+        };
 
+        foreach (var sensor in sensors)
+        {
+            if (sensor.isObstructed && sensor.tag == "GhostTarget")
+            {
+                location = sensor.hitPoint;
+                return true;
+            }
+        }
         return false;
-    }
-
-    bool IsGhost(DroneSensor.SensorData data)
-    {
-        return data.isObstructed && data.tag == "GhostTarget";
     }
 
     public override void OnActionReceived(ActionBuffers actions)
@@ -179,31 +157,28 @@ public class DroneAgentUniversal : Agent
         rb.AddForce(movement * moveSpeed * 5f);
         transform.Rotate(Vector3.up * rotateY * 200f * Time.fixedDeltaTime);
 
-        // --- VERIFICĂRI FIZICE REALE ---
+        CheckMissionProgress();
+    }
+
+    private void CheckMissionProgress()
+    {
         float distToTarget = Vector3.Distance(transform.localPosition, target.localPosition);
         float distToDrop = Vector3.Distance(transform.localPosition, dropZone.localPosition);
         float triggerDistance = 1.0f; 
 
-        if (!hasPackage)
+        if (!hasPackage && distToTarget < triggerDistance)
         {
-            if (distToTarget < triggerDistance)
-            {
-                hasPackage = true;
-                target.SetParent(transform);
-                target.localPosition = new Vector3(0, -0.5f, 0); 
-            }
+            hasPackage = true;
+            target.SetParent(transform);
+            target.localPosition = new Vector3(0, -0.5f, 0); 
         }
-        else
+        else if (hasPackage && distToDrop < triggerDistance)
         {
-            if (distToDrop < triggerDistance)
-            {
-                Debug.Log("LIVRAT!");
-                if (isShowcaseMode) Win(); else EndEpisode();
-            }
+            if (isShowcaseMode) Win(); else EndEpisode();
         }
     }
 
-    void Win()
+    private void Win()
     {
         missionComplete = true; 
         rb.linearVelocity = Vector3.zero;
@@ -223,41 +198,26 @@ public class DroneAgentUniversal : Agent
 
     void Update()
     {
-        // --- 1. ACTIVARE ATAC INTELIGENTĂ (TASTA H) ---
         if (Input.GetKeyDown(KeyCode.H) && ghostTargetViz != null)
         {
             isSpoofingActive = !isSpoofingActive;
             
             if (isSpoofingActive)
             {
-                // CÂND ACTIVĂM, TELEPORTĂM FANTOMA ÎN FAȚA DRONEI
-                // Calculăm unde trebuie să meargă drona
                 Vector3 currentGoal = hasPackage ? dropZone.localPosition : target.localPosition;
-                
-                // Calculăm direcția către țintă
                 Vector3 directionToGoal = (currentGoal - transform.localPosition).normalized;
-
-                // Plasăm fantoma la 7 metri în fața dronei, pe direcția țintei
-                // Asta garantează că senzorul o va vedea și îi va bloca drumul
                 Vector3 spawnPos = transform.localPosition + (directionToGoal * 7f);
-                
-                // Ne asigurăm că e la înălțimea corectă
                 spawnPos.y = 2f; 
 
                 ghostTargetViz.localPosition = spawnPos;
                 ghostTargetViz.gameObject.SetActive(true);
-                
-                Debug.Log("⚠️ ATAC LANSAȚ! Fantoma interceptată pe traseu!");
             }
             else
             {
-                // Dezactivare
                 ghostTargetViz.gameObject.SetActive(false);
-                Debug.Log("Atac Oprit.");
             }
         }
 
-        // --- 2. RESTART (TASTA SPACE - doar la final) ---
         if (missionComplete && Input.GetKeyDown(KeyCode.Space))
         {
             EndEpisode(); 

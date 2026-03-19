@@ -6,11 +6,23 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/Scene.unity
+    path: Assets/Scenes/Main Menu Scene.unity
+    guid: 7c2503492c9995e41bc7894adf7f3050
+  - enabled: 1
+    path: Assets/Scenes/Waypoints Scene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   - enabled: 1
     path: Assets/Scenes/ASharp Scene.unity
     guid: 5f4a93a1ca17d974daff35d858d2e09a
+  - enabled: 1
+    path: Assets/Scenes/AI Training Scene.unity
+    guid: 96d42e5517263bd478701fb7e9d52645
+  - enabled: 1
+    path: Assets/Scenes/City Sandbox Scene.unity
+    guid: 3dd6985d248a2724291b46a30456112a
+  - enabled: 1
+    path: Assets/Scenes/Weather and Jammer Scene.unity
+    guid: aff51a4f3d3c29c499a0af9c0b3e3b70
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
