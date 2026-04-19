@@ -7,35 +7,44 @@ using System;
 [RequireComponent(typeof(DroneGPS))]
 public class DroneFlightLogger : MonoBehaviour
 {
-    [Header("Logger Settings")]
-    [Tooltip("How often to record the position (in seconds)")]
+    [Header("Control")]
+    [Tooltip("Check this box in the Inspector to start recording. Uncheck to stop and save.")]
+    public bool isLogging = false;
+
+    [Header("Settings")]
     public float recordInterval = 0.5f; 
-    
-    [Tooltip("Automatically save the file when you stop the game")]
     public bool saveOnQuit = true;
 
     [Header("Status (Read Only)")]
-    public bool isLogging = false;
     public int recordedPoints = 0;
 
     private DroneGPS gps;
-    // Stores the path: X = Longitude, Y = Latitude, Z = Altitude
     private List<Vector3> flightPath = new List<Vector3>(); 
     private float timer = 0f;
+    private bool wasLogging = false;
 
     void Start()
     {
         gps = GetComponent<DroneGPS>();
-        StartLogging();
+        // Ensure the logger starts in sync with the Inspector state
+        wasLogging = isLogging;
+        if (isLogging) StartLogging();
     }
 
     void Update()
     {
-        // Press 'L' to manually save the log during flight
-        if (Input.GetKeyDown(KeyCode.L))
+        // Detect toggle change in the Inspector
+        if (isLogging && !wasLogging) 
         {
+            StartLogging();
+        }
+        else if (!isLogging && wasLogging) 
+        {
+            StopLogging();
             ExportToKML();
         }
+
+        wasLogging = isLogging;
 
         if (!isLogging) return;
 
@@ -47,108 +56,69 @@ public class DroneFlightLogger : MonoBehaviour
         }
     }
 
-    public void StartLogging()
+    private void StartLogging()
     {
-        isLogging = true;
         flightPath.Clear();
         recordedPoints = 0;
-        Debug.Log("[FlightLogger] Started recording flight path.");
+        Debug.Log("[FlightLogger] Recording started.");
     }
 
-    public void StopLogging()
+    private void StopLogging()
     {
-        isLogging = false;
-        Debug.Log("[FlightLogger] Stopped recording.");
+        Debug.Log("[FlightLogger] Recording stopped.");
     }
 
     private void RecordWaypoint()
     {
         if (gps == null) return;
 
-        // Get the real world coordinates (X = Lat, Y = Lon)
         Vector2 realGps = gps.GetRealWorldCoordinates();
-        
-        // Get the local altitude (Y axis in Unity)
         float altitude = gps.GetCurrentPosition().y;
 
-        // Store as: X = Longitude, Y = Latitude, Z = Altitude (Google Earth standard)
+        // KML format: Longitude, Latitude, Altitude
         flightPath.Add(new Vector3(realGps.y, realGps.x, altitude));
         recordedPoints++;
     }
 
-    /// <summary>
-    /// Generates a .kml file that can be double-clicked to open in Google Earth.
-    /// </summary>
     public void ExportToKML()
     {
-        if (flightPath.Count == 0)
-        {
-            Debug.LogWarning("[FlightLogger] No path data to export.");
-            return;
-        }
+        if (flightPath.Count == 0) return;
 
-        // Generate a unique filename based on the current date and time
         string timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
         string fileName = $"DroneFlightLog_{timestamp}.kml";
-        
-        // Save it in the root folder of the Unity project
         string filePath = Path.Combine(Application.dataPath, "../", fileName);
 
         StringBuilder sb = new StringBuilder();
-
-        // Write the KML Header (XML format)
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         sb.AppendLine("<kml xmlns=\"http://www.opengis.net/kml/2.2\">");
         sb.AppendLine("  <Document>");
         sb.AppendLine($"    <name>Flight Log {timestamp}</name>");
-        sb.AppendLine("    <description>Exported from Unity Drone Simulator</description>");
-        
-        // Define the line style (Red line, 4px thick)
-        sb.AppendLine("    <Style id=\"redLine\">");
-        sb.AppendLine("      <LineStyle>");
-        sb.AppendLine("        <color>ff0000ff</color>"); 
-        sb.AppendLine("        <width>4</width>");
-        sb.AppendLine("      </LineStyle>");
-        sb.AppendLine("    </Style>");
-
-        // Create the Path element
+        sb.AppendLine("    <Style id=\"redLine\"><LineStyle><color>ff0000ff</color><width>4</width></LineStyle></Style>");
         sb.AppendLine("    <Placemark>");
-        sb.AppendLine("      <name>Drone Path</name>");
         sb.AppendLine("      <styleUrl>#redLine</styleUrl>");
         sb.AppendLine("      <LineString>");
-        sb.AppendLine("        <extrude>1</extrude>"); // Draws a wall down to the ground
-        sb.AppendLine("        <tessellate>1</tessellate>");
         sb.AppendLine("        <altitudeMode>relativeToGround</altitudeMode>");
         sb.AppendLine("        <coordinates>");
 
-        // Add all recorded coordinates
         foreach (Vector3 point in flightPath)
         {
-            // Format: Longitude, Latitude, Altitude
-            // Note: KML uses periods for decimals, so we use InvariantCulture
             sb.AppendLine($"          {point.x.ToString(System.Globalization.CultureInfo.InvariantCulture)}," +
                           $"{point.y.ToString(System.Globalization.CultureInfo.InvariantCulture)}," +
                           $"{point.z.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         }
 
-        // Close the XML tags
         sb.AppendLine("        </coordinates>");
         sb.AppendLine("      </LineString>");
         sb.AppendLine("    </Placemark>");
         sb.AppendLine("  </Document>");
         sb.AppendLine("</kml>");
 
-        // Write to file
         File.WriteAllText(filePath, sb.ToString());
-        Debug.Log($"[FlightLogger] Successfully exported KML file to: {filePath}");
+        Debug.Log($"[FlightLogger] KML exported: {filePath}");
     }
 
-    // Automatically save when we exit Play Mode
     void OnApplicationQuit()
     {
-        if (saveOnQuit)
-        {
-            ExportToKML();
-        }
+        if (saveOnQuit && isLogging) ExportToKML();
     }
 }

@@ -2157,7 +2157,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2279bf052ec0f9043a85a6e94f1bbb56, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DroneControllerUltraRealisticV3
-  usePhoneTilt: 0
+  usePhoneTilt: 1
   rotors:
   - rotorTransform: {fileID: 7488186741833434065}
     rotorAnimator: {fileID: 908815453679839002}

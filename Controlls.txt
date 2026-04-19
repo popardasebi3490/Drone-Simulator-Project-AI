@@ -1,0 +1,35 @@
+Zborul Manual (DroneControllerAdvanced):
+
+W / S (sau Săgeți Sus/Jos) = Pitch (Apleacă drona în față/spate pentru a înainta)
+
+A / D (sau Săgeți Stânga/Dreapta) = Roll (Mișcare laterală / Strafe)
+
+Q / E = Yaw (Rotește drona pe loc stânga/dreapta)
+
+Space (ține apăsat) = Crește altitudinea dorită
+
+C (ține apăsat) = Scade altitudinea dorită (și frânează agresiv din inerție)
+
+Numpad 8 / Numpad 2 = Mișcă camera în sus sau în jos.
+
+Comenzi Generale & Meniuri:
+
+R = Pornește/Oprește motoarele dronei (Arm / Disarm). Dacă e apăsat, drona se va ridica la altitudinea de hover.
+
+T = Activează/Dezactivează modul Autonom (dacă vrei să anulezi o misiune și să preiei controlul manual).
+
+V = Activează/Dezactivează senzorii de proximitate (Raycasts).
+
+O sau F1 = Afișează/Ascunde panoul de Ajutor (UI).
+
+Escape = Ieși din simulare / Încarcă meniul principal.
+
+Funcții Speciale (Logică):
+
+G = Găsește și Livrează. Apăsând G (din scriptul DroneMissionControl), drona scanează după un pachet, decolează, se duce la el, îl prinde cu Joint-ul fizic și zboară spre Drop Zone.
+
+H = Hack / Cyber Attack. (Folosit în scenele cu ML-Agents: DroneAgentShowcase și Universal). Apăsând H, activezi atacul de tip GPS/Sensor Spoofing care teleportează fantoma (ținta falsă) în fața dronei pentru a încerca să păcălești rețeaua neuronală.
+
+L = Log Flight. (Din scriptul DroneFlightLogger). Salvează manual și instantaneu fișierul .kml cu traseul zborului pe calculator, fără să fii nevoit să oprești jocul.
+
+Space (doar în scenele de antrenament ML-Agents, la final) = Resetează episodul/runda după ce drona a livrat pachetul.

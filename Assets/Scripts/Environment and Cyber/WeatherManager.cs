@@ -9,19 +9,20 @@ public class WeatherManager : MonoBehaviour
     [Header("Live Weather API Integration")]
     public bool useRealWeatherAPI = true;
     public string city = "Brasov";
-    public string apiKey = "80f52714ffee652a876029f77a026e34"; 
+    public string apiKey = "PUNE_CHEIA_AICI"; 
+    public float updateIntervalSeconds = 300f; 
 
     [Header("Player Tracking")]
     public Transform playerDrone;
 
-    [Header("Wind Settings (Overwritten by API if enabled)")]
+    [Header("Wind Settings (Overwritten by API)")]
     public bool enableWind = true;
     public Vector3 windDirection = new Vector3(1, 0, 0.5f);
     public float baseWindSpeed = 5f;
     public float gustStrength = 10f; 
     public float gustFrequency = 0.5f;
 
-    [Header("Rain Settings (Overwritten by API if enabled)")]
+    [Header("Rain Settings (Overwritten by API)")]
     public bool enableRain = false;
     public ParticleSystem rainSystem; 
     public float rainHeightOffset = 15f;
@@ -38,14 +39,29 @@ public class WeatherManager : MonoBehaviour
 
         if (useRealWeatherAPI)
         {
-            StartCoroutine(FetchRealWeather());
+            StartCoroutine(WeatherUpdateLoop());
         }
     }
 
     void Update()
     {
+        if (Input.GetKeyDown(KeyCode.M) && useRealWeatherAPI)
+        {
+            Debug.Log("[WeatherManager] Manual weather refresh requested.");
+            StartCoroutine(FetchRealWeather());
+        }
+
         HandleRainLogic();
         FollowPlayer();
+    }
+
+    private IEnumerator WeatherUpdateLoop()
+    {
+        while (true)
+        {
+            yield return StartCoroutine(FetchRealWeather());
+            yield return new WaitForSeconds(updateIntervalSeconds);
+        }
     }
 
     private IEnumerator FetchRealWeather()
@@ -58,38 +74,57 @@ public class WeatherManager : MonoBehaviour
 
             if (webRequest.result != UnityWebRequest.Result.Success)
             {
-                Debug.LogError("Weather API Error: " + webRequest.error);
+                Debug.LogError("[WeatherManager] API Error: " + webRequest.error);
             }
             else
             {
                 string jsonResponse = webRequest.downloadHandler.text;
                 
-                // Simple string matching to avoid complex JSON parsing dependencies
-                if (jsonResponse.Contains("\"main\":\"Rain\"") || jsonResponse.Contains("\"main\":\"Drizzle\"") || jsonResponse.Contains("\"main\":\"Thunderstorm\""))
+                // Parse weather description
+                string weatherDesc = "unknown";
+                int descIndex = jsonResponse.IndexOf("\"description\":\"");
+                if (descIndex != -1)
                 {
-                    enableRain = true;
-                    Debug.Log($"[WeatherManager] It is raining in {city}. Rain system activated.");
-                }
-                else
-                {
-                    enableRain = false;
-                    Debug.Log($"[WeatherManager] Clear skies in {city}.");
+                    int startIndex = descIndex + 15;
+                    int endIndex = jsonResponse.IndexOf("\"", startIndex);
+                    weatherDesc = jsonResponse.Substring(startIndex, endIndex - startIndex);
                 }
 
-                // Extract wind speed
+                // Parse real wind speed
+                float realWindSpeed = 0f;
                 int windIndex = jsonResponse.IndexOf("\"wind\":{\"speed\":");
                 if (windIndex != -1)
                 {
                     int startIndex = windIndex + 16;
                     int endIndex = jsonResponse.IndexOf(",", startIndex);
                     string speedStr = jsonResponse.Substring(startIndex, endIndex - startIndex);
-                    
-                    if (float.TryParse(speedStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out float realWindSpeed))
-                    {
-                        baseWindSpeed = realWindSpeed * 2f; // Multiplied for better physics feedback in-engine
-                        Debug.Log($"[WeatherManager] Wind speed set to {baseWindSpeed} based on real live data.");
-                    }
+                    float.TryParse(speedStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out realWindSpeed);
                 }
+
+                // Parse temperature (NOU)
+                float temperature = 0f;
+                int tempIndex = jsonResponse.IndexOf("\"temp\":");
+                if (tempIndex != -1)
+                {
+                    int startIndex = tempIndex + 7;
+                    int endIndex = jsonResponse.IndexOf(",", startIndex);
+                    string tempStr = jsonResponse.Substring(startIndex, endIndex - startIndex);
+                    float.TryParse(tempStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out temperature);
+                }
+
+                baseWindSpeed = realWindSpeed * 2f; 
+                
+                if (jsonResponse.Contains("\"main\":\"Rain\"") || jsonResponse.Contains("\"main\":\"Drizzle\"") || jsonResponse.Contains("\"main\":\"Thunderstorm\""))
+                {
+                    enableRain = true;
+                }
+                else
+                {
+                    enableRain = false;
+                }
+
+                // Acum afișează și gradele Celsius!
+                Debug.Log($"[LIVE WEATHER] City: {city} | Temp: {temperature}°C | Condition: {weatherDesc} | Wind: {realWindSpeed} m/s | Rain Active: {enableRain}");
             }
         }
     }
@@ -97,17 +132,16 @@ public class WeatherManager : MonoBehaviour
     private void HandleRainLogic()
     {
         if (rainSystem == null) return;
-
+        
         var emission = rainSystem.emission;
-
-        if (enableRain && !rainSystem.isPlaying)
-        {
-            emission.enabled = true;
-            rainSystem.Play();
+        if (enableRain && !rainSystem.isPlaying) 
+        { 
+            emission.enabled = true; 
+            rainSystem.Play(); 
         }
-        else if (!enableRain && rainSystem.isPlaying)
-        {
-            emission.enabled = false;
+        else if (!enableRain && rainSystem.isPlaying) 
+        { 
+            emission.enabled = false; 
             rainSystem.Stop(); 
         }
     }
@@ -116,8 +150,7 @@ public class WeatherManager : MonoBehaviour
     {
         if (playerDrone != null && rainSystem != null && enableRain)
         {
-            Vector3 targetPos = playerDrone.position + Vector3.up * rainHeightOffset;
-            rainSystem.transform.position = targetPos;
+            rainSystem.transform.position = playerDrone.position + Vector3.up * rainHeightOffset;
         }
     }
 
@@ -127,13 +160,12 @@ public class WeatherManager : MonoBehaviour
 
         float time = Time.time * gustFrequency;
         float currentSpeed = baseWindSpeed + (Mathf.PerlinNoise(time, noiseOffset) * gustStrength);
-
+        
         Vector3 turbulence = new Vector3(
             Mathf.PerlinNoise(time + 1, noiseOffset) - 0.5f,
             (Mathf.PerlinNoise(time + 2, noiseOffset) - 0.5f) * 0.5f, 
-            Mathf.PerlinNoise(time + 3, noiseOffset) - 0.5f
-        ) * 2f;
-
+            Mathf.PerlinNoise(time + 3, noiseOffset) - 0.5f) * 2f;
+            
         return (windDirection * currentSpeed) + turbulence;
     }
 }
