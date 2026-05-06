@@ -6,30 +6,35 @@ using System.Linq;
 public class DroneAutoPilot : MonoBehaviour
 {
     [Header("Navigation Settings")]
-    public Transform[] waypoints; 
-    public float waypointTolerance = 6f; 
-    public float yawSpeed = 1.0f; 
-    public float fullYawAngle = 45f; 
+    public Transform[] waypoints;
+    public float waypointTolerance = 6f;
+    public float yawSpeed = 1.0f;
+    public float fullYawAngle = 45f;
 
     [Header("Safety Settings")]
     [Range(0.2f, 1f)]
-    public float maxAutonomousSpeed = 0.5f; 
-    public float minimumGroundClearance = 2.0f; 
+    public float maxAutonomousSpeed = 0.5f;
+    public float minimumGroundClearance = 2.0f;
 
     private DroneControllerAdvanced controller;
-    private DroneSensor sensor; 
-    private DroneAI ai; 
-    private Rigidbody rb; 
+    private DroneSensor sensor;
+    private DroneAI ai;
+    private Rigidbody rb;
+
+    // Reference to the Click Navigator for Control Arbitration
+    private DroneClickNavigator clickNav;
 
     private int currentWaypointIndex = 0;
-    private float previousDistance2D = float.MaxValue; 
+    private float previousDistance2D = float.MaxValue;
 
     void Start()
     {
         controller = GetComponent<DroneControllerAdvanced>();
         sensor = GetComponent<DroneSensor>();
-        ai = GetComponent<DroneAI>(); 
+        ai = GetComponent<DroneAI>();
         rb = GetComponent<Rigidbody>();
+
+        clickNav = GetComponent<DroneClickNavigator>();
 
         if (waypoints != null && waypoints.Length > 0)
         {
@@ -39,11 +44,18 @@ public class DroneAutoPilot : MonoBehaviour
 
     void FixedUpdate()
     {
+        // CONTROL ARBITRATION: Yield to Click Navigation
+        // If the Click Navigator is currently doing something, the Autopilot must sleep.
+        if (clickNav != null && clickNav.currentState != DroneClickNavigator.NavState.Idle)
+        {
+            return;
+        }
+
         if (!controller.isAutonomousMode || !controller.MotorsActive)
         {
-            currentWaypointIndex = 0; 
-            controller.SetPrecisionMode(false); 
-            previousDistance2D = float.MaxValue; 
+            currentWaypointIndex = 0;
+            controller.SetPrecisionMode(false);
+            previousDistance2D = float.MaxValue;
             return;
         }
 
@@ -55,13 +67,13 @@ public class DroneAutoPilot : MonoBehaviour
 
         Transform target = waypoints[currentWaypointIndex];
         Vector3 directionToTarget = target.position - transform.position;
-        
+
         float groundY = controller.GetGroundY();
         float safeTargetY = Mathf.Max(target.position.y, groundY + minimumGroundClearance);
-        
+
         controller.targetAltitudeWorld = Mathf.MoveTowards(
-            controller.targetAltitudeWorld, 
-            safeTargetY, 
+            controller.targetAltitudeWorld,
+            safeTargetY,
             controller.altitudeAdjustSpeed * Time.fixedDeltaTime
         );
 
@@ -71,9 +83,9 @@ public class DroneAutoPilot : MonoBehaviour
 
         Vector3 horizontalDirection = new Vector3(directionToTarget.x, 0, directionToTarget.z).normalized;
         Vector3 flatForward = new Vector3(transform.forward.x, 0, transform.forward.z).normalized;
-        
+
         float avoidDist = (ai != null) ? ai.avoidanceDistance : 15f;
-        float stopDist = 3f; 
+        float stopDist = 3f;
         bool isEmergencyStop = false;
 
         if (sensor.frontSensor.isObstructed && sensor.frontSensor.distance < avoidDist)
@@ -116,49 +128,67 @@ public class DroneAutoPilot : MonoBehaviour
             Vector3 currentVel = rb.linearVelocity;
             Vector3 horizontalVel = new Vector3(currentVel.x, 0, currentVel.z);
             horizontalVel = Vector3.Lerp(horizontalVel, Vector3.zero, Time.fixedDeltaTime * 10f);
-            
+
             rb.linearVelocity = new Vector3(horizontalVel.x, currentVel.y, horizontalVel.z);
             rb.angularVelocity = Vector3.Lerp(rb.angularVelocity, Vector3.zero, Time.fixedDeltaTime * 10f);
         }
-        else 
+        else
         {
-            controller.SetPrecisionMode(false); 
+            controller.SetPrecisionMode(false);
 
-            float targetYaw = Mathf.Clamp(angleToTarget / fullYawAngle, -1f, 1f);
-            controller.yawInput = targetYaw * yawSpeed;
+            // Anti-spin: only apply yaw if the drone is further than 3 meters from the center
+            if (distance2D > 3.0f)
+            {
+                float targetYaw = Mathf.Clamp(angleToTarget / fullYawAngle, -1f, 1f);
+                controller.yawInput = targetYaw * yawSpeed;
+            }
+            else
+            {
+                controller.yawInput = 0f;
+            }
 
             float currentDesiredSpeed = maxAutonomousSpeed;
 
-            if (distance2D < 15f)
+            // Smooth braking only in the last 10 meters, keeping a minimum speed of 40%
+            if (distance2D < 10f)
             {
-                float speedMultiplier = Mathf.Max(0.1f, distance2D / 15f);
+                float speedMultiplier = Mathf.Clamp(distance2D / 10f, 0.4f, 1.0f);
                 currentDesiredSpeed *= speedMultiplier;
             }
 
-            if (distance2D < 10f && Mathf.Abs(angleToTarget) > 30f)
+            // Brake only for sharp corners, reducing speed instead of stopping completely
+            if (distance2D < 15f && Mathf.Abs(angleToTarget) > 35f)
             {
-                currentDesiredSpeed = 0f;
+                currentDesiredSpeed *= 0.3f;
+                controller.SetPrecisionMode(true);
+                controller.yawInput = 0f; // ADDED THIS TO PREVENT SPINNING
             }
 
             controller.forwardInput = currentDesiredSpeed;
         }
-        
-        bool reachedByDistance = distance2D <= waypointTolerance;
-        bool passedBy = (distance2D < 15f && distance2D > previousDistance2D && Mathf.Abs(angleToTarget) > 90f);
+
+        // Waypoint validation (Distance 2D + Altitude validation)
+        float altitudeDiff = Mathf.Abs(transform.position.y - safeTargetY);
+        bool reachedByDistance = distance2D <= waypointTolerance && altitudeDiff <= 2f;
+
+        // Strict passed-by condition
+        bool passedBy = (distance2D < waypointTolerance + 2f && distance2D > previousDistance2D && Mathf.Abs(angleToTarget) > 100f);
 
         if (reachedByDistance || passedBy)
         {
+            Debug.Log($"[AutoPilot] Waypoint {currentWaypointIndex} reached! Moving to next...");
             currentWaypointIndex++;
-            previousDistance2D = float.MaxValue; 
+            previousDistance2D = float.MaxValue;
         }
         else
         {
-            previousDistance2D = distance2D; 
+            previousDistance2D = distance2D;
         }
     }
 
     private void StopAutopilot(string reason)
     {
+        Debug.Log($"[AutoPilot] Stopped: {reason}");
         controller.isAutonomousMode = false;
         controller.SetPrecisionMode(false);
         controller.forwardInput = 0;

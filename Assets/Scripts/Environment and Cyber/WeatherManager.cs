@@ -101,7 +101,7 @@ public class WeatherManager : MonoBehaviour
                     float.TryParse(speedStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out realWindSpeed);
                 }
 
-                // Parse temperature (NOU)
+                // Parse temperature
                 float temperature = 0f;
                 int tempIndex = jsonResponse.IndexOf("\"temp\":");
                 if (tempIndex != -1)
@@ -123,7 +123,6 @@ public class WeatherManager : MonoBehaviour
                     enableRain = false;
                 }
 
-                // Acum afișează și gradele Celsius!
                 Debug.Log($"[LIVE WEATHER] City: {city} | Temp: {temperature}°C | Condition: {weatherDesc} | Wind: {realWindSpeed} m/s | Rain Active: {enableRain}");
             }
         }

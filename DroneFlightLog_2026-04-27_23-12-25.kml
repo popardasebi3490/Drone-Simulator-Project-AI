@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>Flight Log 2026-04-19_16-15-22</name>
+    <name>Flight Log 2026-04-27_23-12-25</name>
     <Style id="redLine"><LineStyle><color>ff0000ff</color><width>4</width></LineStyle></Style>
     <Placemark>
       <styleUrl>#redLine</styleUrl>
       <LineString>
         <altitudeMode>relativeToGround</altitudeMode>
         <coordinates>
-          25.60142,45.64947,1.353714
+          25.60142,45.64947,2.157843
+          25.60142,45.64947,2.144134
+          25.60141,45.64948,3.826363
+          25.60133,45.64949,3.424922
+          25.6013,45.64947,3.40668
+          25.60126,45.6495,3.724282
         </coordinates>
       </LineString>
     </Placemark>

@@ -19914,14 +19914,14 @@ Light:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 765481411}
   m_Enabled: 1
-  serializedVersion: 11
+  serializedVersion: 13
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 0.5
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
-  m_CookieSize: 10
+  m_CookieSize2D: {x: 10, y: 10}
   m_Shadows:
     m_Type: 0
     m_Resolution: -1
@@ -19966,7 +19966,7 @@ Light:
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
-  m_ShadowRadius: 0
+  m_ShapeRadius: 0
   m_ShadowAngle: 0
   m_LightUnit: 1
   m_LuxAtDistance: 1
@@ -41264,6 +41264,10 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 3524309083426305683, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
+      propertyPath: isLogging
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4010539873822333273, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
       propertyPath: m_Enabled
       value: 0
@@ -41287,6 +41291,10 @@ PrefabInstance:
     - target: {fileID: 6583841018191051778, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
       propertyPath: m_Name
       value: drone
+      objectReference: {fileID: 0}
+    - target: {fileID: 6676731411015812874, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
+      propertyPath: m_TagString
+      value: MainCamera
       objectReference: {fileID: 0}
     - target: {fileID: 7385320691690268157, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
       propertyPath: m_Enabled
@@ -41332,6 +41340,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7701565658328954431, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
+      propertyPath: m_Convex
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7826613465899020207, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
+      propertyPath: usePhoneTilt
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8603277822117105797, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
       propertyPath: m_Enabled
       value: 0
@@ -41340,6 +41356,9 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6583841018191051778, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
+      insertIndex: 21
+      addedObject: {fileID: 1917150559}
     - targetCorrespondingSourceObject: {fileID: 6583841018191051778, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1917150536}
@@ -63203,6 +63222,27 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7682478019447604719, guid: 8d6a918642ccebc44ae109adeb6774cc, type: 3}
   m_PrefabInstance: {fileID: 1557686620}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1917150559
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1917150514}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cc25c866408f7749bc55743eaad0fa9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneClickNavigator
+  clickableLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  arrivalRadius: 3
+  decelerationDistance: 15
+  navigationSpeed: 1
+  hoverHeightOffset: 3
+  targetMarkerPrefab: {fileID: 2220494421207483740, guid: 654a44c1bba03ef46b9c1c98eb93c56c, type: 3}
+  currentState: 0
 --- !u!1 &1917621407 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3061925973958581877, guid: b64e7a25ece19a147b10b35a23680ac3, type: 3}
@@ -70137,6 +70177,10 @@ PrefabInstance:
     - target: {fileID: 2975405337681699450, guid: 15e57e0d36de6704996c8a1f3f690bf5, type: 3}
       propertyPath: apiKey
       value: 80f52714ffee652a876029f77a026e34
+      objectReference: {fileID: 0}
+    - target: {fileID: 2975405337681699450, guid: 15e57e0d36de6704996c8a1f3f690bf5, type: 3}
+      propertyPath: enableRain
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2975405337681699450, guid: 15e57e0d36de6704996c8a1f3f690bf5, type: 3}
       propertyPath: rainSystem
