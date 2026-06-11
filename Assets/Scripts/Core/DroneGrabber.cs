@@ -3,7 +3,7 @@ using UnityEngine;
 public class DroneGrabber : MonoBehaviour
 {
     [Header("Configuration")]
-    public string targetTag = "PickupItem";
+    public string targetTag = "PickupItem"; 
     
     [Header("State (Read Only)")]
     public Rigidbody objectInRange; 
@@ -23,26 +23,54 @@ public class DroneGrabber : MonoBehaviour
     void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag(targetTag))
+        {
             objectInRange = other.attachedRigidbody;
+            Debug.Log("[Grabber] Package entered range!");
+        }
     }
 
     void OnTriggerExit(Collider other)
     {
         if (other.CompareTag(targetTag) && other.attachedRigidbody == objectInRange)
+        {
             objectInRange = null;
+        }
     }
 
     public bool TryGrab()
     {
-        if (objectInRange == null || heldObject != null) return false;
+        if (heldObject != null) return false;
+
+        if (objectInRange == null)
+        {
+            Collider[] hits = Physics.OverlapSphere(transform.position, 1.5f);
+            foreach (var hit in hits)
+            {
+                if (hit.CompareTag(targetTag) && hit.attachedRigidbody != null)
+                {
+                    objectInRange = hit.attachedRigidbody;
+                    Debug.Log("[Grabber] Failsafe: Package recovered via proximity!");
+                    break;
+                }
+            }
+        }
+
+        if (objectInRange == null) 
+        {
+            Debug.LogError("[Grabber] FAILURE: No valid object near the drone.");
+            return false;
+        }
 
         heldObject = objectInRange;
         
         if (droneColliders != null)
         {
             Collider packageCol = heldObject.GetComponent<Collider>();
-            foreach (var droneCol in droneColliders)
-                Physics.IgnoreCollision(droneCol, packageCol, true);
+            if (packageCol != null)
+            {
+                foreach (var droneCol in droneColliders)
+                    Physics.IgnoreCollision(droneCol, packageCol, true);
+            }
         }
 
         heldObject.transform.position = transform.position;
@@ -54,6 +82,7 @@ public class DroneGrabber : MonoBehaviour
 
         if (controller != null) controller.SetAttachedMass(heldObject.mass);
 
+        Debug.Log("[Grabber] SUCCESS: Package mechanically grabbed!");
         return true;
     }
 
@@ -70,10 +99,14 @@ public class DroneGrabber : MonoBehaviour
             if (droneColliders != null)
             {
                 Collider packageCol = heldObject.GetComponent<Collider>();
-                foreach (var droneCol in droneColliders)
-                    Physics.IgnoreCollision(droneCol, packageCol, false);
+                if (packageCol != null)
+                {
+                    foreach (var droneCol in droneColliders)
+                        Physics.IgnoreCollision(droneCol, packageCol, false);
+                }
             }
             heldObject = null;
+            Debug.Log("[Grabber] Package released at destination.");
         }
 
         if (controller != null) controller.ClearAttachedMass();

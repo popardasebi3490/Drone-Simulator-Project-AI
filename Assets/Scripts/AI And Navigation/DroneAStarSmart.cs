@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.SceneManagement;
 using System.Collections;
 
 public class DroneAStarSmart : MonoBehaviour
@@ -46,25 +45,14 @@ public class DroneAStarSmart : MonoBehaviour
             droneController.forwardInput = 0;
         }
 
-        StartCoroutine(ShowPathAndStart());
+        StartCoroutine(StartDelayRoutine());
     }
 
-    private IEnumerator ShowPathAndStart()
+    private IEnumerator StartDelayRoutine()
     {
-        NavMeshPath path = new NavMeshPath();
-        agent.CalculatePath(target.position, path);
-
-        if (path.status == NavMeshPathStatus.PathComplete && pathLine != null)
-        {
-            pathLine.positionCount = path.corners.Length;
-            for (int i = 0; i < path.corners.Length; i++)
-            {
-                pathLine.SetPosition(i, path.corners[i] + Vector3.up * 0.5f);
-            }
-        }
-
+        UpdatePathVisualization(); 
         yield return new WaitForSeconds(startDelay);
-
+        
         isFlying = true;
         if (droneController != null) droneController.motorsActive = true;
     }
@@ -73,10 +61,32 @@ public class DroneAStarSmart : MonoBehaviour
     {
         if (!isFlying || target == null) return;
 
-        if (Vector3.Distance(transform.position, target.position) < 1.5f)
+        UpdatePathVisualization();
+
+        Vector2 dronePos2D = new Vector2(transform.position.x, transform.position.z);
+        Vector2 targetPos2D = new Vector2(target.position.x, target.position.z);
+
+        if (Vector2.Distance(dronePos2D, targetPos2D) < 2.0f)
         {
-            if (quitGameOnFinish) Application.Quit();
-            else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            Debug.Log("[A* Navigation] Destination reached successfully!");
+            isFlying = false; 
+            
+            if (droneController != null)
+            {
+                droneController.forwardInput = 0;
+                droneController.yawInput = 0;
+                droneController.strafeInput = 0;
+                droneController.SetPrecisionMode(true); 
+            }
+
+            if (quitGameOnFinish)
+            {
+                #if UNITY_EDITOR
+                    UnityEditor.EditorApplication.isPlaying = false;
+                #else
+                    Application.Quit();
+                #endif
+            }
             return;
         }
 
@@ -109,6 +119,23 @@ public class DroneAStarSmart : MonoBehaviour
             droneController.strafeInput = dirLocal.x * 0.8f; 
 
             droneController.targetAltitudeWorld = (transform.position.y > ceilingLimit) ? 0.5f : flyAltitude;
+        }
+    }
+
+    private void UpdatePathVisualization()
+    {
+        if (pathLine == null || target == null) return;
+
+        NavMeshPath path = new NavMeshPath();
+        agent.CalculatePath(target.position, path);
+
+        if (path.status == NavMeshPathStatus.PathComplete)
+        {
+            pathLine.positionCount = path.corners.Length;
+            for (int i = 0; i < path.corners.Length; i++)
+            {
+                pathLine.SetPosition(i, path.corners[i] + Vector3.up * 0.5f);
+            }
         }
     }
 }

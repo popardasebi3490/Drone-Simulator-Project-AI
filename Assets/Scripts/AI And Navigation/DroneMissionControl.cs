@@ -52,6 +52,16 @@ public class DroneMissionControl : MonoBehaviour
         }
     }
 
+    // FUNCȚIA NOUĂ CARE AFIȘEAZĂ TOT CE FACE DRONA ÎN CONSOLĂ
+    private void ChangeState(State newState)
+    {
+        if (currentState != newState)
+        {
+            Debug.Log($"[MissionControl] Pas executat: {currentState} -> Trecere la: {newState}");
+            currentState = newState;
+        }
+    }
+
     void FixedUpdate()
     {
         if (currentState == State.Idle) return;
@@ -82,7 +92,11 @@ public class DroneMissionControl : MonoBehaviour
                 if (grabber.TryGrab()) 
                 {
                     controller.windResistance = originalWindResistance * packageDragMultiplier;
-                    currentState = State.AscendWithPackage;
+                    ChangeState(State.AscendWithPackage);
+                }
+                else
+                {
+                    ChangeState(State.AscendWithPackage); 
                 }
                 break;
             case State.AscendWithPackage:
@@ -128,7 +142,7 @@ public class DroneMissionControl : MonoBehaviour
 
         if (Mathf.Abs(transform.position.y - targetY) < 1.0f)
         {
-            currentState = nextState;
+            ChangeState(nextState);
         }
     }
 
@@ -140,10 +154,10 @@ public class DroneMissionControl : MonoBehaviour
         float dist = Vector2.Distance(new Vector2(myPos.x, myPos.z), new Vector2(targetPos.x, targetPos.z));
         Vector3 localDir = transform.InverseTransformDirection(dir);
         
-        controller.forwardInput = Mathf.Clamp(travelSpeed / 5f, 0.5f, 1.0f); 
-        controller.yawInput = Mathf.Clamp(localDir.x * 3f, -1f, 1f); 
+        controller.yawInput = Mathf.Clamp(localDir.x * 2f, -1f, 1f); 
+        controller.forwardInput = Mathf.Clamp(localDir.z * (travelSpeed / 5f), 0.2f, 1.0f); 
 
-        if (dist < 4.0f) currentState = nextState;
+        if (dist < 4.0f) ChangeState(nextState);
     }
 
     private void ExecuteAlign(Vector3 myPos, Vector3 targetPos, State nextState, float dynamicKp)
@@ -154,7 +168,7 @@ public class DroneMissionControl : MonoBehaviour
         float dist = Vector2.Distance(new Vector2(myPos.x, myPos.z), new Vector2(targetPos.x, targetPos.z));
         float speed = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z).magnitude;
 
-        if (dist < 0.5f && speed < 1.0f) currentState = nextState;
+        if (dist < 0.8f && speed < 1.5f) ChangeState(nextState);
     }
 
     private void ExecuteDescend(Vector3 myPos, Vector3 targetPos, float targetY, bool waitForGrab, float dynamicKp)
@@ -164,20 +178,22 @@ public class DroneMissionControl : MonoBehaviour
 
         if (waitForGrab)
         {
-            if (grabber.IsTouchingPackage())
+            float verticalDist = Mathf.Abs(transform.position.y - targetY);
+
+            if (grabber.IsTouchingPackage() || verticalDist < 0.9f)
             {
                 controller.targetAltitudeWorld = transform.position.y; 
-                currentState = State.Grabbing;
+                ChangeState(State.Grabbing);
             }
             else if (transform.position.y < targetY - 1.5f) 
             {
-                Debug.LogWarning("Mission: Target missed. Ascending to realign.");
-                currentState = State.AlignPickup; 
+                Debug.LogWarning("[MissionControl] Cutia a fost ratată! Re-aliniere...");
+                ChangeState(State.AlignPickup); 
             }
         }
         else 
         {
-            if (transform.position.y <= targetY) currentState = State.Dropping;
+            if (transform.position.y <= targetY + 0.5f) ChangeState(State.Dropping);
         }
     }
 
@@ -197,7 +213,6 @@ public class DroneMissionControl : MonoBehaviour
 
     private void FindAndStartMission()
     {
-        // FIX APPLICAT AICI PENTRU MOTOARE
         if (!controller.MotorsActive) 
         { 
             controller.motorsActive = true; 
@@ -209,11 +224,13 @@ public class DroneMissionControl : MonoBehaviour
             currentTargetPackage = hits[0].transform;
             controller.isAutonomousMode = true;
             controller.SetPrecisionMode(true); 
-            currentState = State.TakeOff;
+            
+            Debug.Log($"[MissionControl] Am găsit pachetul: {currentTargetPackage.name}. Încep misiunea!");
+            ChangeState(State.TakeOff);
         }
         else
         {
-            Debug.LogWarning("Mission: No target package found in range.");
+            Debug.LogWarning("[MissionControl] Niciun pachet detectat în apropiere!");
         }
     }
 
@@ -223,6 +240,7 @@ public class DroneMissionControl : MonoBehaviour
         controller.forwardInput = 0;
         controller.strafeInput = 0;
         controller.SetPrecisionMode(false);
-        currentState = State.Idle;
+        Debug.Log("[MissionControl] Misiune îndeplinită cu succes!");
+        ChangeState(State.Idle);
     }
 }

@@ -21,8 +21,8 @@ public class DroneAutoPilot : MonoBehaviour
     private DroneAI ai;
     private Rigidbody rb;
 
-    // Reference to the Click Navigator for Control Arbitration
     private DroneClickNavigator clickNav;
+    private DroneMissionControl missionControl;
 
     private int currentWaypointIndex = 0;
     private float previousDistance2D = float.MaxValue;
@@ -35,6 +35,7 @@ public class DroneAutoPilot : MonoBehaviour
         rb = GetComponent<Rigidbody>();
 
         clickNav = GetComponent<DroneClickNavigator>();
+        missionControl = GetComponent<DroneMissionControl>();
 
         if (waypoints != null && waypoints.Length > 0)
         {
@@ -44,12 +45,9 @@ public class DroneAutoPilot : MonoBehaviour
 
     void FixedUpdate()
     {
-        // CONTROL ARBITRATION: Yield to Click Navigation
-        // If the Click Navigator is currently doing something, the Autopilot must sleep.
-        if (clickNav != null && clickNav.currentState != DroneClickNavigator.NavState.Idle)
-        {
-            return;
-        }
+        if (clickNav != null && clickNav.currentState != DroneClickNavigator.NavState.Idle) return;
+
+        if (missionControl != null && missionControl.currentState != DroneMissionControl.State.Idle) return;
 
         if (!controller.isAutonomousMode || !controller.MotorsActive)
         {
@@ -136,7 +134,6 @@ public class DroneAutoPilot : MonoBehaviour
         {
             controller.SetPrecisionMode(false);
 
-            // Anti-spin: only apply yaw if the drone is further than 3 meters from the center
             if (distance2D > 3.0f)
             {
                 float targetYaw = Mathf.Clamp(angleToTarget / fullYawAngle, -1f, 1f);
@@ -149,29 +146,24 @@ public class DroneAutoPilot : MonoBehaviour
 
             float currentDesiredSpeed = maxAutonomousSpeed;
 
-            // Smooth braking only in the last 10 meters, keeping a minimum speed of 40%
             if (distance2D < 10f)
             {
                 float speedMultiplier = Mathf.Clamp(distance2D / 10f, 0.4f, 1.0f);
                 currentDesiredSpeed *= speedMultiplier;
             }
 
-            // Brake only for sharp corners, reducing speed instead of stopping completely
             if (distance2D < 15f && Mathf.Abs(angleToTarget) > 35f)
             {
                 currentDesiredSpeed *= 0.3f;
                 controller.SetPrecisionMode(true);
-                controller.yawInput = 0f; // ADDED THIS TO PREVENT SPINNING
+                controller.yawInput = 0f; 
             }
 
             controller.forwardInput = currentDesiredSpeed;
         }
 
-        // Waypoint validation (Distance 2D + Altitude validation)
         float altitudeDiff = Mathf.Abs(transform.position.y - safeTargetY);
         bool reachedByDistance = distance2D <= waypointTolerance && altitudeDiff <= 2f;
-
-        // Strict passed-by condition
         bool passedBy = (distance2D < waypointTolerance + 2f && distance2D > previousDistance2D && Mathf.Abs(angleToTarget) > 100f);
 
         if (reachedByDistance || passedBy)

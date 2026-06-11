@@ -70831,6 +70831,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Pachet
       objectReference: {fileID: 0}
+    - target: {fileID: 3424183129713109564, guid: 0a4a19c72a4cd52409c6adbe367a2154, type: 3}
+      propertyPath: m_IsKinematic
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6234503592992695823, guid: 0a4a19c72a4cd52409c6adbe367a2154, type: 3}
       propertyPath: m_LocalPosition.x
       value: 34.12

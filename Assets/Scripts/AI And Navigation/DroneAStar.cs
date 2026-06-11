@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 public class DroneAStar : MonoBehaviour
@@ -8,25 +7,18 @@ public class DroneAStar : MonoBehaviour
     public Transform target;
     public bool quitGameOnFinish = false;
 
-    [Header("Cautious Pilot Parameters")]
-    [Range(0.1f, 1.0f)] public float maxSpeed = 0.3f; 
+    [Header("Flight Parameters")]
+    [Range(0.1f, 2.0f)] public float maxSpeed = 1.0f; 
     public float rotationSpeed = 3.0f;
-    public float brakeDistance = 3.0f; 
+    public float targetAltitude = 2.0f;
 
     [Header("Required References")]
     public DroneControllerAdvanced droneController;
-    public NavMeshAgent agent;
-    public DroneSensor droneSensor; 
 
     void Start()
     {
-        if (droneController == null) droneController = GetComponent<DroneControllerAdvanced>();
-        if (agent == null) agent = GetComponent<NavMeshAgent>();
-        if (droneSensor == null) droneSensor = GetComponent<DroneSensor>();
-
-        agent.updatePosition = false;
-        agent.updateRotation = false;
-        agent.updateUpAxis = false;
+        if (droneController == null) 
+            droneController = GetComponent<DroneControllerAdvanced>();
 
         if (droneController != null)
         {
@@ -39,47 +31,57 @@ public class DroneAStar : MonoBehaviour
     {
         if (target == null) return;
 
-        if (Vector3.Distance(transform.position, target.position) < 1.5f)
+        Vector2 dronePos2D = new Vector2(transform.position.x, transform.position.z);
+        Vector2 targetPos2D = new Vector2(target.position.x, target.position.z);
+
+        if (Vector2.Distance(dronePos2D, targetPos2D) < 2.0f)
         {
-            if (quitGameOnFinish) Application.Quit();
-            else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            Debug.Log("[Simple Navigation] Destination reached successfully!");
+            
+            if (droneController != null)
+            {
+                droneController.forwardInput = 0;
+                droneController.yawInput = 0;
+                droneController.strafeInput = 0;
+            }
+
+            if (quitGameOnFinish) 
+            {
+                #if UNITY_EDITOR
+                    UnityEditor.EditorApplication.isPlaying = false;
+                #else
+                    Application.Quit();
+                #endif
+            }
+            else 
+            {
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
             return;
         }
 
-        agent.SetDestination(target.position);
-        agent.nextPosition = transform.position;
+        Vector3 directionToTarget = (target.position - transform.position).normalized;
+        Vector3 localDirection = transform.InverseTransformDirection(directionToTarget);
 
-        Vector3 nextPoint = agent.steeringTarget;
-        Vector3 dirGlobal = (nextPoint - transform.position).normalized;
-        Vector3 dirLocal = transform.InverseTransformDirection(dirGlobal);
-
-        bool obstacleFront = droneSensor.frontSensor.isObstructed;
-        float distFront = droneSensor.frontSensor.distance;
-
-        droneController.yawInput = dirLocal.x * rotationSpeed;
-
-        float forwardCmd = 0f;
-
-        if (obstacleFront && distFront < brakeDistance)
+        if (droneController != null)
         {
-            if (distFront < 1.0f)
-                forwardCmd = -0.1f; 
-            else
-                forwardCmd = 0.05f; 
+            droneController.yawInput = localDirection.x * rotationSpeed;
+
+            float forwardCmd = 0f;
             
-             if (Mathf.Abs(dirLocal.x) > 0.1f) 
-                 forwardCmd = 0f; 
-        }
-        else
-        {
-            if (Mathf.Abs(dirLocal.x) > 0.3f)
-                forwardCmd = 0.0f; 
+            if (Mathf.Abs(localDirection.x) > 0.3f)
+            {
+                forwardCmd = maxSpeed * 0.3f; 
+            }
             else
+            {
                 forwardCmd = maxSpeed; 
-        }
+            }
 
-        droneController.forwardInput = forwardCmd;
-        droneController.strafeInput = dirLocal.x * 0.2f; 
-        droneController.targetAltitudeWorld = 2.0f;
+            droneController.forwardInput = forwardCmd;
+            droneController.strafeInput = localDirection.x * 0.2f; 
+            
+            droneController.targetAltitudeWorld = targetAltitude;
+        }
     }
 }
